@@ -11,13 +11,12 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class QrGeneratorController extends Controller
 {
     /**
-     * Main iTrack QR generator page.
+     * Main vCard QR generator page.
      */
     public function index(): View
     {
@@ -30,7 +29,7 @@ class QrGeneratorController extends Controller
     }
 
     /**
-     * Save company/contact information and generate QR.
+     * Save company/contact and generate the QR.
      */
     public function generate(
         Request $request,
@@ -39,14 +38,19 @@ class QrGeneratorController extends Controller
     ): View|RedirectResponse {
 
         $validated = $request->validate([
+            /*
+             * company_mode now contains either:
+             *
+             * - a company ID for an existing company
+             * - "new" for a new company
+             */
             'company_mode' => [
                 'required',
-                'in:existing,new',
             ],
 
             'company_id' => [
                 'nullable',
-                'required_if:company_mode,existing',
+                'integer',
                 'exists:companies,id',
             ],
 
@@ -131,6 +135,7 @@ class QrGeneratorController extends Controller
             ],
         ]);
 
+
         $result = DB::transaction(function () use (
             $validated,
             $vcardService,
@@ -139,40 +144,73 @@ class QrGeneratorController extends Controller
 
             /*
              * ---------------------------------------------------------
-             * 1. Get or create company
+             * COMPANY
              * ---------------------------------------------------------
              */
 
-            if ($validated['company_mode'] === 'existing') {
-
-                $company = Company::query()
-                    ->active()
-                    ->findOrFail($validated['company_id']);
-
-            } else {
+            if ($validated['company_mode'] === 'new') {
 
                 $shortName = strtoupper(
                     trim($validated['new_short_name'])
                 );
 
-                $company = Company::create([
-                    'short_name' => $shortName,
-                    'organisation' => trim(
-                        $validated['new_organisation']
-                    ),
-                    'street' => $validated['new_street'] ?? null,
-                    'zip_code' => $validated['new_zip_code'] ?? null,
-                    'city' => $validated['new_city'] ?? null,
-                    'country' => $validated['new_country'] ?? null,
-                    'website' => $validated['new_website'] ?? null,
-                    'is_active' => true,
-                ]);
+                /*
+                 * Prevent accidental duplicate company short names.
+                 */
+                $existingCompany = Company::query()
+                    ->where('short_name', $shortName)
+                    ->first();
+
+                if ($existingCompany) {
+
+                    $company = $existingCompany;
+
+                } else {
+
+                    $company = Company::create([
+                        'short_name' => $shortName,
+
+                        'organisation' => trim(
+                            $validated['new_organisation']
+                        ),
+
+                        'street' =>
+                            $validated['new_street'] ?? null,
+
+                        'zip_code' =>
+                            $validated['new_zip_code'] ?? null,
+
+                        'city' =>
+                            $validated['new_city'] ?? null,
+
+                        'country' =>
+                            $validated['new_country'] ?? null,
+
+                        'website' =>
+                            $validated['new_website'] ?? null,
+
+                        'is_active' => true,
+                    ]);
+                }
+
+            } else {
+
+                /*
+                 * company_mode is actually the selected
+                 * existing company's ID.
+                 */
+
+                $company = Company::query()
+                    ->active()
+                    ->findOrFail(
+                        (int) $validated['company_mode']
+                    );
             }
 
 
             /*
              * ---------------------------------------------------------
-             * 2. Find existing contact if supplied
+             * EXISTING CONTACT
              * ---------------------------------------------------------
              */
 
@@ -181,108 +219,131 @@ class QrGeneratorController extends Controller
             if (!empty($validated['existing_contact_id'])) {
 
                 $contact = Contact::query()
-                    ->where('id', $validated['existing_contact_id'])
-                    ->first();
+                    ->find(
+                        (int) $validated['existing_contact_id']
+                    );
             }
 
 
             /*
              * ---------------------------------------------------------
-             * 3. Create or update contact
+             * CONTACT DATA
+             * ---------------------------------------------------------
+             */
+
+            $contactData = [
+
+                'company_id' => $company->id,
+
+                'first_name' =>
+                    trim($validated['first_name']),
+
+                'last_name' =>
+                    !empty($validated['last_name'])
+                        ? trim($validated['last_name'])
+                        : null,
+
+                'title' =>
+                    !empty($validated['title'])
+                        ? trim($validated['title'])
+                        : null,
+
+                'email' =>
+                    !empty($validated['email'])
+                        ? trim($validated['email'])
+                        : null,
+
+                'mobile' =>
+                    !empty($validated['mobile'])
+                        ? trim($validated['mobile'])
+                        : null,
+            ];
+
+
+            /*
+             * ---------------------------------------------------------
+             * CREATE / UPDATE CONTACT
              * ---------------------------------------------------------
              */
 
             if ($contact) {
 
-                $contact->update([
-                    'company_id' => $company->id,
-                    'first_name' => trim($validated['first_name']),
-                    'last_name' => !empty($validated['last_name'])
-                        ? trim($validated['last_name'])
-                        : null,
-                    'title' => !empty($validated['title'])
-                        ? trim($validated['title'])
-                        : null,
-                    'email' => !empty($validated['email'])
-                        ? trim($validated['email'])
-                        : null,
-                    'mobile' => !empty($validated['mobile'])
-                        ? trim($validated['mobile'])
-                        : null,
-                ]);
+                $contact->update($contactData);
 
             } else {
 
-                $contact = Contact::create([
-                    'company_id' => $company->id,
-                    'first_name' => trim($validated['first_name']),
-                    'last_name' => !empty($validated['last_name'])
-                        ? trim($validated['last_name'])
-                        : null,
-                    'title' => !empty($validated['title'])
-                        ? trim($validated['title'])
-                        : null,
-                    'email' => !empty($validated['email'])
-                        ? trim($validated['email'])
-                        : null,
-                    'mobile' => !empty($validated['mobile'])
-                        ? trim($validated['mobile'])
-                        : null,
-                ]);
+                $contact = Contact::create($contactData);
             }
 
 
             /*
              * ---------------------------------------------------------
-             * 4. Generate VCard
+             * VCARD
              * ---------------------------------------------------------
              */
 
             $contact->load('company');
 
-            $vcard = $vcardService->generate($contact);
+            $vcard =
+                $vcardService->generate($contact);
 
 
             /*
              * ---------------------------------------------------------
-             * 5. Generate SVG
+             * SVG QR
              * ---------------------------------------------------------
              */
 
-            $svg = $qrCodeService->generateSvg($vcard);
-
-            $filename = $qrCodeService->generateFilename(
-                $company->short_name,
-                $contact->first_name,
-                $contact->last_name
-            );
+            $svg =
+                $qrCodeService->generateSvg($vcard);
 
 
             /*
              * ---------------------------------------------------------
-             * 6. Save SVG
+             * FILENAME
              * ---------------------------------------------------------
              */
 
-            $path = $qrCodeService->saveSvg(
-                $svg,
-                $filename
-            );
+            $filename =
+                $qrCodeService->generateFilename(
+                    $company->short_name,
+                    $contact->first_name,
+                    $contact->last_name
+                );
 
 
             /*
              * ---------------------------------------------------------
-             * 7. Save QR record
+             * SAVE SVG
+             * ---------------------------------------------------------
+             */
+
+            $path =
+                $qrCodeService->saveSvg(
+                    $svg,
+                    $filename
+                );
+
+
+            /*
+             * ---------------------------------------------------------
+             * SAVE QR RECORD
              * ---------------------------------------------------------
              */
 
             $qrCode = QrCode::create([
                 'contact_id' => $contact->id,
+
                 'format' => 'svg',
+
                 'filename' => $filename,
+
                 'vcard_data' => $vcard,
-                'payload_hash' => hash('sha256', $vcard),
+
+                'payload_hash' =>
+                    hash('sha256', $vcard),
             ]);
+
 
             return [
                 'company' => $company,
@@ -295,30 +356,48 @@ class QrGeneratorController extends Controller
             ];
         });
 
-        return view('generator.result', $result);
+
+        return view(
+            'generator.result',
+            $result
+        );
     }
 
 
     /**
- * Download generated SVG QR code.
- */
-public function download(QrCode $qrCode)
-{
-    $path = 'qrs/' . $qrCode->filename;
+     * Download generated SVG QR code.
+     */
+    public function download(QrCode $qrCode)
+    {
+        $path =
+            'qrs/' . $qrCode->filename;
 
-    if (!Storage::disk('public')->exists($path)) {
-        abort(404, 'QR file not found.');
+        if (
+            !Storage::disk('public')
+                ->exists($path)
+        ) {
+            abort(
+                404,
+                'QR file not found.'
+            );
+        }
+
+        $fullPath =
+            Storage::disk('public')
+                ->path($path);
+
+        return response()->download(
+            $fullPath,
+            $qrCode->filename,
+            [
+                'Content-Type' =>
+                    'image/svg+xml',
+
+                'Content-Disposition' =>
+                    'attachment; filename="' .
+                    $qrCode->filename .
+                    '"',
+            ]
+        );
     }
-
-    $fullPath = Storage::disk('public')->path($path);
-
-    return response()->download(
-        $fullPath,
-        $qrCode->filename,
-        [
-            'Content-Type' => 'image/svg+xml',
-            'Content-Disposition' => 'attachment; filename="' . $qrCode->filename . '"',
-        ]
-    );
-}
 }

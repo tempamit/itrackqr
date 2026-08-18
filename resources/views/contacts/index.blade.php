@@ -107,11 +107,11 @@
 
                     <td class="px-6 py-4">
                         <div class="font-medium">
-                            {{ $contact->company->short_name }}
+                        {{ $contact->company?->short_name ?? '—' }}
                         </div>
 
                         <div class="text-sm text-slate-500">
-                            {{ $contact->company->organisation }}
+                        {{ $contact->company?->organisation ?? '—' }}
                         </div>
                     </td>
 
