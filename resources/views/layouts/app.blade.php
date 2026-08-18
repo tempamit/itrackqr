@@ -12,7 +12,7 @@
 <body class="min-h-screen bg-gray-100 text-gray-900">
 
 <header class="bg-slate-950 text-white shadow-lg">
-    <div class="max-w-5xl mx-auto px-6">
+    <div class="max-w-6xl mx-auto px-6">
 
         <div class="h-16 flex items-center justify-between">
 
@@ -23,9 +23,39 @@
                 iTrack <span class="text-slate-400">QR</span>
             </a>
 
-            <span class="text-sm text-slate-400">
-                vCard QR Generator
-            </span>
+            <nav class="flex items-center gap-2">
+
+                <a
+                    href="{{ route('generator.index') }}"
+                    class="px-4 py-2 rounded-lg text-sm font-medium
+                           {{ request()->routeIs('generator.*')
+                                ? 'bg-white/10 text-white'
+                                : 'text-slate-300 hover:bg-white/5 hover:text-white' }}"
+                >
+                    Generate QR
+                </a>
+
+                <a
+                    href="{{ route('companies.index') }}"
+                    class="px-4 py-2 rounded-lg text-sm font-medium
+                           {{ request()->routeIs('companies.*')
+                                ? 'bg-white/10 text-white'
+                                : 'text-slate-300 hover:bg-white/5 hover:text-white' }}"
+                >
+                    Companies
+                </a>
+
+                <a
+                    href="{{ route('contacts.index') }}"
+                    class="px-4 py-2 rounded-lg text-sm font-medium
+                           {{ request()->routeIs('contacts.*')
+                                ? 'bg-white/10 text-white'
+                                : 'text-slate-300 hover:bg-white/5 hover:text-white' }}"
+                >
+                    Users
+                </a>
+
+            </nav>
 
         </div>
 
