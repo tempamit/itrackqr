@@ -156,15 +156,16 @@
             </button>
 
 
-            <a
+            <<a
                 href="{{ route('generator.download', $qrCode) }}"
+                download="{{ $filename }}"
                 class="px-6 py-3
-                       bg-slate-950
-                       text-white
-                       rounded-lg
-                       text-center
-                       font-medium
-                       hover:bg-slate-800"
+                    bg-slate-950
+                    text-white
+                    rounded-lg
+                    text-center
+                    font-medium
+                    hover:bg-slate-800"
             >
                 Download SVG
             </a>

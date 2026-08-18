@@ -300,22 +300,25 @@ class QrGeneratorController extends Controller
 
 
     /**
-     * Download generated SVG.
-     */
-    public function download(QrCode $qrCode)
-    {
-        $path = 'qrs/' . $qrCode->filename;
+ * Download generated SVG QR code.
+ */
+public function download(QrCode $qrCode)
+{
+    $path = 'qrs/' . $qrCode->filename;
 
-        if (!Storage::disk('public')->exists($path)) {
-            abort(404, 'QR file not found.');
-        }
-
-        return Storage::disk('public')->download(
-            $path,
-            $qrCode->filename,
-            [
-                'Content-Type' => 'image/svg+xml',
-            ]
-        );
+    if (!Storage::disk('public')->exists($path)) {
+        abort(404, 'QR file not found.');
     }
+
+    $fullPath = Storage::disk('public')->path($path);
+
+    return response()->download(
+        $fullPath,
+        $qrCode->filename,
+        [
+            'Content-Type' => 'image/svg+xml',
+            'Content-Disposition' => 'attachment; filename="' . $qrCode->filename . '"',
+        ]
+    );
+}
 }

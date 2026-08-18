@@ -11,52 +11,26 @@
 
 <body class="min-h-screen bg-gray-100 text-gray-900">
 
-    <header class="bg-slate-950 text-white shadow-lg">
-        <div class="max-w-7xl mx-auto px-6">
+<header class="bg-slate-950 text-white shadow-lg">
+    <div class="max-w-5xl mx-auto px-6">
 
-            <div class="h-16 flex items-center justify-between">
+        <div class="h-16 flex items-center justify-between">
 
-                <a href="{{ route('companies.index') }}"
-                   class="text-xl font-bold tracking-tight">
-                    iTrack <span class="text-slate-400">QR</span>
-                </a>
+            <a
+                href="{{ route('generator.index') }}"
+                class="text-xl font-bold tracking-tight"
+            >
+                iTrack <span class="text-slate-400">QR</span>
+            </a>
 
-                <nav class="hidden md:flex items-center gap-2">
-
-                    <a href="{{ route('companies.index') }}"
-                       class="px-4 py-2 rounded-lg text-sm font-medium
-                       {{ request()->routeIs('companies.*')
-                            ? 'bg-white/10 text-white'
-                            : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
-                        Companies
-                    </a>
-
-                    <a href="{{ route('contacts.index') }}"
-                       class="px-4 py-2 rounded-lg text-sm font-medium
-                       {{ request()->routeIs('contacts.*')
-                            ? 'bg-white/10 text-white'
-                            : 'text-slate-300 hover:bg-white/5 hover:text-white' }}">
-                        Contacts
-                    </a>
-
-                    <span class="px-4 py-2 text-sm text-slate-500">
-                        Generate QR
-                    </span>
-
-                    <span class="px-4 py-2 text-sm text-slate-500">
-                        Bulk QR
-                    </span>
-
-                    <span class="px-4 py-2 text-sm text-slate-500">
-                        QR Records
-                    </span>
-
-                </nav>
-
-            </div>
+            <span class="text-sm text-slate-400">
+                vCard QR Generator
+            </span>
 
         </div>
-    </header>
+
+    </div>
+</header>
 
     <main class="max-w-7xl mx-auto px-6 py-8">
 
